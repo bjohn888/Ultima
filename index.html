@@ -45,6 +45,7 @@ button.pri{background:var(--ouro);border-color:var(--ouro);color:var(--esc)}butt
 .acoes{display:flex;flex-direction:column;gap:10px;min-height:48px}.cores{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cores button{background:var(--c);border-color:#fff;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px}.cores svg{width:22px;height:22px}
 .pts{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.pts td{padding:6px 8px;border-bottom:1px solid var(--l)}.pts td+td{text-align:right;width:74px}.pts td:last-child{font-weight:700}.pts .v{color:var(--ouro)}
 .revela{background:var(--f2);border-radius:14px;padding:8px 10px}.revela p{font-size:14px;margin-bottom:6px}.revela div{display:flex;flex-wrap:wrap;gap:6px}.revela .carta{width:34px}.mini button{font-size:15px;font-weight:400}
+.versao{font-size:13px;margin-top:-8px}
 .rodape{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--s);font-size:14px}.rodape button{font-size:14px}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}.voando{position:absolute;width:48px;will-change:transform}.conf{position:absolute;top:0;width:10px;height:16px;border-radius:2px}
 @media(max-height:700px){#app{gap:9px}.pos{min-height:72px}}
@@ -112,7 +113,7 @@ function puxa(j,s,n){let k=0;for(;k<n;k++){
     j.maos[s].push(j.monte.pop())}
   if(k)j.disse[s]=false;return k}
 function serve(j,id){const a=info(id),t=info(j.topo);
-  if(j.acum)return!!j.st.reg.ac&&(a.v==='+4'||a.v==='+2'&&t.v==='+2');
+  if(j.acum)return!!j.st.reg.ac&&!j.desaf&&a.v==='+2'&&t.v==='+2'; /* só +2 em cima de +2 */
   return a.c===4||a.c===j.cor||a.v===t.v}
 /* cartas iguais que ainda podem sair junto com a carta id */
 const iguais=(j,s,id)=>!j.st.reg.jun||j.compra>=0||info(id).c===4?[]:j.maos[s].filter(x=>x!==id&&info(x).v===info(id).v);
@@ -153,7 +154,7 @@ function aplica(j,a,s,id,cor){
   const p=f.v==='+2'?2*n:f.v==='+4'?4:0;
   j.ult={a,s,id,cor,alvo,alvos,ids,n,p,v:f.v};
   if(!j.maos[s].length){if(p){alvo=segue(j,s);j.ult.alvo=alvo;puxa(j,alvo,p+j.acum);j.acum=0}j.fase='fim';j.venc=s;return true}
-  if(p){if(j.st.reg.ac)j.acum+=p;else if(f.v==='+4'){j.acum=4;j.desaf={de:s,cor:antes,blefe:j.maos[s].some(x=>info(x).c===antes)}}else{alvo=segue(j,s);puxa(j,alvo,p);j.ult.alvo=alvo;pula=2}}
+  if(p){if(f.v==='+2'&&j.st.reg.ac)j.acum+=p;else if(f.v==='+4'){j.acum=4;j.desaf={de:s,cor:antes,blefe:j.maos[s].some(x=>info(x).c===antes)}}else{alvo=segue(j,s);puxa(j,alvo,p);j.ult.alvo=alvo;pula=2}}
   if(j.maos[s].length>1)j.disse[s]=false;else if(!j.disse[s])j.risco=s;
   j.vez=segue(j,s,pula);return true}
 function monta(st){
@@ -206,7 +207,7 @@ function decideRobo(j,s,chave){
   if(podeUltima(j,s)&&f()<.86)return ficha('a',s);
   const mao=j.maos[s],cont=[0,0,0,0];mao.forEach(id=>{const c=info(id).c;if(c<4)cont[c]++});
   const prox=j.maos[segue(j,s)].length,nota=id=>{const a=info(id);
-    if(a.v==='+4'&&!j.st.reg.ac&&mao.some(x=>info(x).c===j.cor))return(f()<.3?5:-9)+f();if(a.c===4)return(prox<=2?6:mao.length<=3?1:-4)+(a.v==='+4'?1:0)+f()*.5;
+    if(a.v==='+4'&&mao.some(x=>info(x).c===j.cor))return(f()<.3?5:-9)+f();if(a.c===4)return(prox<=2?6:mao.length<=3?1:-4)+(a.v==='+4'?1:0)+f()*.5;
     const ac='PI'.includes(a.v)||a.v==='+2';return 2+cont[a.c]*.5+(ac?(prox<=2?5:.6):+a.v*.05)+f()*1.2};
   const id=op.map(x=>[nota(x),x]).sort((x,y)=>y[0]-x[0]||x[1]-y[1])[0][1],a=info(id);
   const ig=iguais(j,s,id);
@@ -280,10 +281,11 @@ function anima(){
   if(j.fase==='fim'){const c=[...Array(26)].map((_,i)=>i);for(const i of c){const e=document.createElement('div');e.className='conf';e.style.left=(i*37%100)+'vw';e.style.background=`var(--k${i%4})`;Q('#fx').append(e);
     const f=e.animate([{transform:'translateY(-20px) rotate(0)'},{transform:`translateY(105vh) rotate(${400+i*30}deg)`}],{duration:1500+i%7*180,delay:i*35,fill:'both',easing:'ease-in'});f.onfinish=()=>e.remove()}}}
 /* ================= SESSÃO ================= */
-const CO='ultima-mesa-5',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let O=null,fios=[],visto={},ui={},desde=Date.now(),salvo=false,form={cod:'',alt:0,ac:0,jun:1,ate:1,n:4,p:3,nomes:[],tela:''};
+const VERSAO='8';
+const CO='ultima-mesa-6',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let O=null,fios=[],visto={},ui={},desde=Date.now(),salvo=false,form={cod:'',alt:0,ac:1,jun:1,ate:1,n:4,p:3,nomes:[],tela:''};
 let perfil={id:aleat(12),nome:''};
-try{form.alt=localStorage.getItem('ultima-modo')==='2'?2:0;const r=JSON.parse(localStorage.getItem('ultima-casa'));if(r){form.ac=r.ac?1:0;form.jun=r.jun?1:0;form.ate=r.ate===0?0:1}}catch(e){}
+try{form.alt=localStorage.getItem('ultima-modo')==='2'?2:0;const r=JSON.parse(localStorage.getItem('ultima-casa-2'));if(r){form.ac=r.ac?1:0;form.jun=r.jun?1:0;form.ate=r.ate===0?0:1}}catch(e){}
 try{perfil=JSON.parse(localStorage.getItem('truco-perfil'))||perfil;O=JSON.parse(localStorage.getItem(CO))}catch(e){}
 perfil.nome=String(perfil.nome||'').slice(0,12);perfil.av=/^[0-9]{6}$/.test(perfil.av||'')?avValido(perfil.av):sorteiaAv();
 if(O&&O.st){O.st=valida(O.st);if(!O.st)O=null}
@@ -309,7 +311,7 @@ function recebe(tp,x){if(!O)return;
     guarda();mostra()}
   else if(tp.endsWith('/h')&&x&&int(x.l,0,LUG-1)){if(x.id!==perfil.id)visto[x.l]=x.fora?1:Date.now();if(O.st&&x.h!==resumo(O.st))enviaLogo();mostra()}}
 function conecta(){fios.forEach(f=>f.acaba());visto={};fios=[];desde=Date.now();acorda();if(O.local)return;
-  fios=SERVICOS.map(u=>new Fio(u,'ultima-familia-v5/'+O.cod,recebe,f=>{if(f&&O&&O.st)f.manda('s',O.st,true);mostra()}))}
+  fios=SERVICOS.map(u=>new Fio(u,'ultima-familia-v6/'+O.cod,recebe,f=>{if(f&&O&&O.st)f.manda('s',O.st,true);mostra()}))}
 function bate(fora){const l=meuLugar();if(l>=0)fios.forEach(f=>f.manda('h',{l,id:perfil.id,h:resumo(O.st),...(fora?{fora:1}:{})}))}
 async function acorda(){try{await navigator.wakeLock.request('screen')}catch(e){}}
 const fora=(st,s)=>{const l=naPos(st,s);return!O.local&&l.id&&l.id!==perfil.id&&!ehRobo(l)&&Date.now()-(visto[s]||desde)>15000};
@@ -346,7 +348,7 @@ const A={
   liga(){anim=!anim;try{localStorage.setItem('ultima-anim',anim?'1':'0')}catch(e){}},
   tela(v){if(v==='passa'&&!nomeOk())return;form.tela=v;scrollTo(0,0)},
   modo(v){form.alt=+v;try{localStorage.setItem('ultima-modo',v)}catch(e){}},
-  casa(v){form[v]=form[v]?0:1;try{localStorage.setItem('ultima-casa',JSON.stringify({ac:form.ac,jun:form.jun,ate:form.ate}))}catch(e){}},
+  casa(v){form[v]=form[v]?0:1;try{localStorage.setItem('ultima-casa-2',JSON.stringify({ac:form.ac,jun:form.jun,ate:form.ate}))}catch(e){}},
   menos(v){form[v]=Math.max(2,form[v]-1)},mais(v){form[v]=Math.min(10,form[v]+1)},
   criar(){if(!nomeOk())return;ui={};O={cod:sorteiaCodigo(),st:novoSt()};conecta();guarda();scrollTo(0,0)},
   entrar(){const c=limpa(form.cod);if(!nomeOk())return;if(c.length<4){ui.erro='O código tem 4 números.';return}ui={busca:Date.now()};O={cod:c,st:null};conecta();guarda()},
@@ -388,10 +390,10 @@ const erro=()=>ui.erro?`<div class="aviso" role="alert">${ui.erro}</div>`:'';
 function telaCasa(){return`<div class="logo"><h1>Última!</h1><div class="leque">${[5,30,71,86,108].map(i=>carta(i)).join('')}</div></div>
 <div class="eupe"><button data-a="editaAv" class="avbt" aria-label="Mudar avatar">${avatar(perfil.av)}<small>mudar</small></button><div><label for="nome">Seu nome</label><input id="nome" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Como te chamam" value="${esc(perfil.nome)}"></div></div>${erro()}
 <div><span class="rot">Tipo de partida</span><div class="lin">${b('modo','Com pontos, até 500',form.alt?'':'pri',0)}${b('modo','Livre, sem pontos',form.alt?'pri':'',2)}</div></div>
-<div><span class="rot">Regras da casa</span>${b('casa','Comprar até achar: <b>'+(form.ate?'sim':'não')+'</b>','leve cheio','ate')}<div class="lin mini">${b('casa','Iguais juntas: <b>'+(form.jun?'sim':'não')+'</b>','','jun')}${b('casa','Acumular +2 e +4: <b>'+(form.ac?'sim':'não')+'</b>','','ac')}</div></div>
+<div><span class="rot">Regras da casa</span>${b('casa','Comprar até achar: <b>'+(form.ate?'sim':'não')+'</b>','leve cheio','ate')}<div class="lin mini">${b('casa','Iguais juntas: <b>'+(form.jun?'sim':'não')+'</b>','','jun')}${b('casa','Acumular +2: <b>'+(form.ac?'sim':'não')+'</b>','','ac')}</div></div>
 <div class="bloco"><h2>Pela internet, cada um no seu celular</h2>${b('criar','Criar mesa','pri')}<div class="lin"><input id="cod" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Código" aria-label="Código da mesa" value="${limpa(form.cod)}">${b('entrar','Entrar')}</div></div>
 <div class="bloco"><h2>Sem internet</h2><div class="passo"><span>Contra robôs, jogadores no total</span><div>${b('menos','−','q','n')}<b>${form.n}</b>${b('mais','+','q','n')}</div></div>${b('solo','Jogar contra robôs')}${b('tela','Passar um celular só entre todos','','passa')}</div>
-<div class="lin">${b('tela','Como se joga','liso','regras')}${b('liga','Animações: '+(anim?'sim':'não'),'liso')}</div><p id="off">${avisoOff()}</p>`}
+<div class="lin">${b('tela','Como se joga','liso','regras')}${b('liga','Animações: '+(anim?'sim':'não'),'liso')}</div><p id="off">${avisoOff()}</p><p class="versao">Versão ${VERSAO}</p>`}
 const avisoOff=()=>salvo?'Pronto para jogar sem internet.':'Abra pelo link publicado, com internet, para salvar no celular.';
 function telaAvatar(){const a=ui.av;return`<h1>Seu avatar</h1><div class="avgrande">${avatar(a)}</div>${AV.itens.map((t,i)=>`<div class="passo"><span>${t}</span><div>${b('avt','‹','q',i+',-1')}<b>${+a[i]+1}/${AV.n[i]}</b>${b('avt','›','q',i+',1')}</div></div>`).join('')}<div class="lin">${b('avSorte','Sortear')}${b('avPronto','Pronto','pri')}</div>${b('avCancela','Cancelar','liso')}`}
 function telaPassa(){return`<h1>Um celular só</h1><p>Cada um joga e passa o celular. As cartas ficam escondidas até a próxima pessoa tocar.</p><div class="passo"><span>Jogadores</span><div>${b('menos','−','q','p')}<b>${form.p}</b>${b('mais','+','q','p')}</div></div>
@@ -403,7 +405,7 @@ ${c([5,30],'Jogue uma carta da mesma cor, ou com o mesmo número ou desenho. Se 
 <h2>Última!</h2><p>Quando for ficar com uma carta só, toque na ficha ÚLTIMA! antes de jogar ou logo depois. Se esquecer e alguém tocar em PEGAR! antes da próxima jogada, você compra 2.</p>
 <h2>Primeira carta da mesa</h2><p>Se for especial, já vale. +2: o primeiro compra 2 e perde a vez. Pular: o primeiro perde a vez. Inverter: quem deu as cartas começa, no outro sentido. Coringa: o primeiro escolhe a cor. +4 volta para o monte.</p>
 <h2>Pontos</h2><p>Números valem o próprio número. +2, pular e inverter valem 20. Coringas valem 50. Quem vence a rodada leva os pontos de todas as cartas que sobraram com os outros. Se a última carta for +2 ou +4, o próximo ainda compra, e isso conta.</p>
-<h2>Regras da casa e opções</h2><p><b>Comprar até achar:</b> a vez não passa enquanto você não jogar. Compre quantas quiser, mesmo que já tenha uma que serve. Desligado, vale o manual: compra uma só, e ela pode ser jogada na hora ou a vez passa.</p><p><b>Iguais juntas:</b> na sua vez, jogue de uma vez várias cartas com o mesmo número ou desenho, de qualquer cor. A primeira precisa servir na mesa, e a última dá a cor. Os efeitos somam: dois +2 fazem o próximo comprar 4, dois pular tiram a vez de dois, dois inverter voltam ao mesmo sentido. Coringas saem um por vez.</p><p><b>Acumular +2 e +4:</b> quem recebe +2 responde com +2 ou +4, quem recebe +4 responde com +4, e a conta soma. Nesse modo, o +4 é livre e não tem desafio.</p><p><b>Pontuação ao contrário:</b> cada um soma as cartas que sobraram com ele. Quando alguém chega a 500, ganha quem tem menos.</p><p><b>Livre:</b> sem pontos. Cada rodada é uma partida, e o placar só conta as vitórias de cada um.</p>${b('tela','Voltar','pri')}`}
+<h2>Regras da casa e opções</h2><p><b>Comprar até achar:</b> a vez não passa enquanto você não jogar. Compre quantas quiser, mesmo que já tenha uma que serve. Desligado, vale o manual: compra uma só, e ela pode ser jogada na hora ou a vez passa.</p><p><b>Iguais juntas:</b> na sua vez, jogue de uma vez várias cartas com o mesmo número ou desenho, de qualquer cor. A primeira precisa servir na mesa, e a última dá a cor. Os efeitos somam: dois +2 fazem o próximo comprar 4, dois pular tiram a vez de dois, dois inverter voltam ao mesmo sentido. Coringas saem um por vez.</p><p><b>Acumular +2:</b> quem recebe um +2 pode jogar outro +2, e a conta vai somando. Quem não tiver, ou não quiser, compra tudo e perde a vez. O +4 não entra nessa conta.</p><p><b>Pontuação ao contrário:</b> cada um soma as cartas que sobraram com ele. Quando alguém chega a 500, ganha quem tem menos.</p><p><b>Livre:</b> sem pontos. Cada rodada é uma partida, e o placar só conta as vitórias de cada um.</p>${b('tela','Voltar','pri')}`}
 const sinal=()=>ligado()?(ui.preso=false,''):`<div class="aviso queda" role="status">${ui.preso?'A jogada não foi. Espere reconectar.':'Sem conexão. Tentando de novo…'}</div>`;
 const botSair=()=>ui.sair?`<div class="lin">${b('ficar','Continuar')}${b('sairMesa',O.local?'Encerrar':'Sair mesmo')}</div>`:b('sairMesa','Sair da mesa','liso');
 const cores=d=>`<div class="cores">${[0,1,2,3].map(c=>`<button ${d(c)} class="k${c}" aria-label="Escolher ${NCOR[c]}"><svg viewBox="0 0 24 24"><use href="#s${c}"/></svg>${NCOR[c]}</button>`).join('')}</div>`;
@@ -417,7 +419,7 @@ function telaMesa(){
     return`${O.local?'<h1>Lugares</h1>':`<div><p>Código da mesa</p><div class="codigo">${O.cod}</div></div>`}${sinal()}
     <p>${eu<0?(O.passa?'Arrumem os lugares.':ja?'A partida já começou. Sente num lugar livre para entrar na próxima, ou toque num robô para jogar no lugar dele.':'Toque no seu lugar.'):ui.pega!=null?'Agora toque no lugar para onde vai.':'Arraste os nomes até ficar igual à mesa de vocês. Aparece igual para todos.'}</p>
     <div class="sala">${[...Array(LUG).keys()].map(cad).join('')}<div class="giro" aria-hidden="true"><b>↻</b>sentido<br>do jogo</div></div>
-    ${ja||eu<0&&!O.passa?'':`${O.passa?'':`<div class="lin">${n<LUG&&st.lug.filter(ehRobo).length<9?b('robo','Pôr um robô'):''}${st.lug.some(ehRobo)?b('semRobo','Tirar robô'):''}</div>`}<div class="lin mini">${b('ate','Comprar até achar: <b>'+(st.reg.ate?'sim':'não')+'</b>')}${b('jun','Iguais juntas: <b>'+(st.reg.jun?'sim':'não')+'</b>')}</div><div class="lin mini">${b('regra','Acumular +2 e +4: <b>'+(st.reg.ac?'sim':'não')+'</b>')}${b('alt','Pontuação: <b>'+['até 500','ao contrário','livre'][st.reg.alt]+'</b>')}</div>${n<2?'<p>Precisa de pelo menos 2 jogadores. Passe o código para entrarem.</p>':b('comecar',`Começar com ${n} jogadores`,'pri')}${O.passa?'':b('editaAv','Mudar meu avatar','liso')}`}${botSair()}`}
+    ${ja||eu<0&&!O.passa?'':`${O.passa?'':`<div class="lin">${n<LUG&&st.lug.filter(ehRobo).length<9?b('robo','Pôr um robô'):''}${st.lug.some(ehRobo)?b('semRobo','Tirar robô'):''}</div>`}<div class="lin mini">${b('ate','Comprar até achar: <b>'+(st.reg.ate?'sim':'não')+'</b>')}${b('jun','Iguais juntas: <b>'+(st.reg.jun?'sim':'não')+'</b>')}</div><div class="lin mini">${b('regra','Acumular +2: <b>'+(st.reg.ac?'sim':'não')+'</b>')}${b('alt','Pontuação: <b>'+['até 500','ao contrário','livre'][st.reg.alt]+'</b>')}</div>${n<2?'<p>Precisa de pelo menos 2 jogadores. Passe o código para entrarem.</p>':b('comecar',`Começar com ${n} jogadores`,'pri')}${O.passa?'':b('editaAv','Mudar meu avatar','liso')}`}${botSair()}`}
   const j=monta(st),nome=s=>s===eu&&!O.passa?'Você':esc(naPos(st,s).nome),dentro=!!j.maos[eu],fim=j.fase==='fim',troca=O.passa&&!fim&&ui.dono!==j.vez;
   const vejo=dentro&&!troca,minha=vejo&&!fim&&j.vez===eu,op=minha?jogaveis(j,eu):[];
   const falta=j.q.filter(p=>!naPos(st,p).id),longe=!falta.length&&!fim&&fora(st,j.vez)?j.vez:-1;
@@ -448,16 +450,17 @@ function telaMesa(){
   else if(j.fase==='cor'){fala=conta(u)+' Saiu um coringa: escolha a cor.';bot=cores(c=>`data-a="cor" data-v="${c}"`)}
   else if(j.desaf){fala=`<strong>+4 de ${nome(j.desaf.de)}</strong>${j.desaf.cor>=0?`Acha que tinha carta ${NCOR[j.desaf.cor]}? Se errar, compra 6.`:''}`;bot=`<div class="lin">${b('comprar','Comprar 4','pri')}${b('desafiar','Desafiar')}</div>`}
   else if(j.compra>=0){fala='Você comprou uma que serve. Quer jogar?'}
-  else if(j.acum)fala=op.length?`Vem +${j.acum}. Responda ou compre.`:`Você precisa comprar ${j.acum}.`;
+  else if(j.acum)fala=op.length?`Vem +${j.acum}. Jogue um +2 ou compre tudo.`:`Você precisa comprar ${j.acum}.`;
   else if(st.reg.ate&&u.a==='d'&&u.s===eu&&sel===null)fala=`Você comprou ${u.tot}. `+(op.length?'Já tem uma que serve: jogue ou compre mais.':semSaida(j,eu)?'Acabaram as cartas do monte.':'Nenhuma serve ainda.');
   else if(sel!==null&&iguais(j,eu,sel).length)fala=(ui.mais||[]).length?'A última que você tocar dá a cor.':'Tem carta igual: toque nela para jogar junto.';
   else{const x=conta(u);fala=(x?x+' ':'')+(op.length?'Sua vez.':st.reg.ate?'Sua vez. Nenhuma serve: compre até achar.':'Sua vez. Nenhuma serve: compre uma.')}
-  if(minha&&sel!==null&&info(sel).v==='+4'&&!st.reg.ac&&j.maos[eu].some(x=>info(x).c===j.cor))fala=`Você tem carta ${NCOR[j.cor]}: é <b>blefe</b>. Se desafiarem, você compra 4.`;
+  if(minha&&sel!==null&&info(sel).v==='+4'&&j.maos[eu].some(x=>info(x).c===j.cor))fala=`Você tem carta ${NCOR[j.cor]}: é <b>blefe</b>. Se desafiarem, você compra 4.`;
   if(minha&&!falta.length&&j.fase==='joga'&&!j.desaf){const f=sel!==null&&info(sel);
     const mais=(ui.mais||[]).filter(x=>sel!==null&&sel===ui.sel&&iguais(j,eu,sel).includes(x));
     if(mais.length)bot=b('juntas',`Jogar ${mais.length+1} juntas, fica ${NCOR[info(mais[mais.length-1]).c]}`,'pri');
     else if(f)bot=f.c===4?cores(c=>`data-a="joga" data-v="${sel},${c}"`):b('joga','Jogar '+nomeCarta(sel),'pri',sel+','+f.c);
     if(j.compra>=0)bot+=b('passo','Ficar com ela e passar');else if(!f)bot=semSaida(j,eu)?b('passo','Passar a vez','pri'):b('comprar',j.acum?`Comprar ${j.acum}`:st.reg.ate&&u.a==='d'&&u.s===eu?'Comprar mais uma':'Comprar uma carta',op.length?'':'pri')}
+  if(minha&&st.reg.ate&&sel!==null&&!falta.length&&!j.acum&&j.fase==='joga'&&(j.monte.length||j.lixo.length))bot+=b('comprar',u.a==='d'&&u.s===eu?'Comprar mais uma':'Comprar uma carta');
   const pg=eu>=0&&!fim&&dentro&&podePegar(j,eu)&&!troca,pu=vejo&&!fim&&podeUltima(j,eu);
   const chip=fim||!vejo?'':`<button data-a="${pg?'pegar':pu?'ultima':''}" class="chip ${pg?'pg':''}" ${pg||pu?'':'disabled'}><span>${pg?'PEGAR!':'ÚLTIMA!'}</span></button>`;
   x+=`<div class="barra"><div class="fala" aria-live="polite">${fala}</div>${chip}</div>`;
@@ -481,6 +484,12 @@ document.addEventListener('click',e=>{const x=e.target.closest('[data-a]');if(!x
   ui.erro='';if(a!=='tocar')ui.pega=null;if(a!=='sairMesa')ui.sair=false;A[a](x.dataset.v);guarda();mostra()});
 if(O){if(O.st)sinc(null);conecta()}
 mostra();
+/* se o site tem versão mais nova, recarrega sozinho, mas nunca no meio de uma mesa nem enquanto alguém digita */
+async function novidade(){if(O||form.tela||!location.protocol.startsWith('http'))return;try{
+    const t=await(await fetch('index.html?n='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const VERSAO='(\d+)'/);
+    if(!m||+m[1]<=+VERSAO||O||/INPUT/.test((document.activeElement||{}).tagName)||sessionStorage.getItem('ultima-foi')===m[1])return;
+    sessionStorage.setItem('ultima-foi',m[1]);location.reload()}catch(e){}}
+setTimeout(novidade,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(novidade,300)});
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{salvo=true;const o=Q('#off');if(o)o.textContent=avisoOff()}).catch(()=>{});
 
 </script></body></html>
