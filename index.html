@@ -120,7 +120,8 @@ const iguais=(j,s,id)=>!j.st.reg.jun||j.compra>=0||info(id).c===4?[]:j.maos[s].f
 const jogaveis=(j,s)=>j.fase!=='joga'||j.vez!==s?[]:j.lote.length?j.maos[s].filter(x=>info(x).v===info(j.topo).v):(j.compra>=0?[j.compra]:j.maos[s]).filter(id=>serve(j,id));
 /* sem nada para comprar e sem carta que sirva: só aí dá para passar no modo de comprar até achar */
 const semSaida=(j,s)=>!!j.st.reg.ate&&j.fase==='joga'&&j.vez===s&&!j.desaf&&!j.acum&&!j.monte.length&&!j.lixo.length&&!jogaveis(j,s).length;
-const podeUltima=(j,s)=>j.fase==='joga'&&!!j.maos[s]&&!j.disse[s]&&(j.maos[s].length===1&&j.risco===s||j.maos[s].length>1&&j.vez===s&&jogaveis(j,s).some(id=>j.maos[s].length-1-iguais(j,s,id).length<=1));
+/* só depois de pôr a penúltima carta na mesa, e antes que o próximo jogue */
+const podeUltima=(j,s)=>j.fase==='joga'&&!!j.maos[s]&&!j.disse[s]&&j.maos[s].length===1&&j.risco===s;
 const podePegar=(j,s)=>j.fase==='joga'&&!!j.maos[s]&&j.risco>=0&&j.risco!==s;
 function aplica(j,a,s,id,cor){
   if(j.fase==='fim'||!j.maos[s])return false;
@@ -197,6 +198,8 @@ function placar(st,j,tem){
 const ROBOS=[['Robô Zé','214130'],['Robô Bia','122052'],['Robô Tião','453210'],['Robô Nina','331045'],['Robô Juca','051321'],['Robô Lia','260403'],['Robô Beto','517214'],['Robô Duda','142350'],['Robô Gil','300132']];
 const ehRobo=l=>!!l&&/^robo\d$/.test(l.id);
 const roboEm=(i,c)=>({id:'robo'+i%9,nome:ROBOS[i%9][0],av:ROBOS[i%9][1],p:0,w:0,c});
+/* robô que ficou com uma carta: quase sempre lembra de falar */
+const roboFala=(j,chave)=>podeUltima(j,j.risco)&&sorteio('fala|'+chave+'|'+j.risco)()<.86?ficha('a',j.risco):'';
 function decideRobo(j,s,chave){
   const f=sorteio('robo|'+chave+'|'+s),op=jogaveis(j,s);
   const mc=()=>{const n=[0,0,0,0];j.maos[s].forEach(x=>{const c=info(x).c;if(c<4)n[c]++});return n.indexOf(Math.max(...n))};
@@ -204,7 +207,6 @@ function decideRobo(j,s,chave){
   if(j.desaf&&f()<(j.maos[j.desaf.de].length>4?.3:.14))return ficha('f',s);
   if(podePegar(j,s)&&f()<.4)return ficha('b',s);
   if(!op.length)return ficha(j.compra>=0||semSaida(j,s)?'e':'d',s);
-  if(podeUltima(j,s)&&f()<.86)return ficha('a',s);
   const mao=j.maos[s],cont=[0,0,0,0];mao.forEach(id=>{const c=info(id).c;if(c<4)cont[c]++});
   const prox=j.maos[segue(j,s)].length,nota=id=>{const a=info(id);
     if(a.v==='+4'&&mao.some(x=>info(x).c===j.cor))return(f()<.3?5:-9)+f();if(a.c===4)return(prox<=2?6:mao.length<=3?1:-4)+(a.v==='+4'?1:0)+f()*.5;
@@ -281,7 +283,7 @@ function anima(){
   if(j.fase==='fim'){const c=[...Array(26)].map((_,i)=>i);for(const i of c){const e=document.createElement('div');e.className='conf';e.style.left=(i*37%100)+'vw';e.style.background=`var(--k${i%4})`;Q('#fx').append(e);
     const f=e.animate([{transform:'translateY(-20px) rotate(0)'},{transform:`translateY(105vh) rotate(${400+i*30}deg)`}],{duration:1500+i%7*180,delay:i*35,fill:'both',easing:'ease-in'});f.onfinish=()=>e.remove()}}}
 /* ================= SESSÃO ================= */
-const VERSAO='8';
+const VERSAO='10';
 const CO='ultima-mesa-6',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let O=null,fios=[],visto={},ui={},desde=Date.now(),salvo=false,form={cod:'',alt:0,ac:1,jun:1,ate:1,n:4,p:3,nomes:[],tela:''};
 let perfil={id:aleat(12),nome:''};
@@ -311,7 +313,7 @@ function recebe(tp,x){if(!O)return;
     guarda();mostra()}
   else if(tp.endsWith('/h')&&x&&int(x.l,0,LUG-1)){if(x.id!==perfil.id)visto[x.l]=x.fora?1:Date.now();if(O.st&&x.h!==resumo(O.st))enviaLogo();mostra()}}
 function conecta(){fios.forEach(f=>f.acaba());visto={};fios=[];desde=Date.now();acorda();if(O.local)return;
-  fios=SERVICOS.map(u=>new Fio(u,'ultima-familia-v6/'+O.cod,recebe,f=>{if(f&&O&&O.st)f.manda('s',O.st,true);mostra()}))}
+  fios=SERVICOS.map(u=>new Fio(u,'ultima-familia-v7/'+O.cod,recebe,f=>{if(f&&O&&O.st)f.manda('s',O.st,true);mostra()}))}
 function bate(fora){const l=meuLugar();if(l>=0)fios.forEach(f=>f.manda('h',{l,id:perfil.id,h:resumo(O.st),...(fora?{fora:1}:{})}))}
 async function acorda(){try{await navigator.wakeLock.request('screen')}catch(e){}}
 const fora=(st,s)=>{const l=naPos(st,s);return!O.local&&l.id&&l.id!==perfil.id&&!ehRobo(l)&&Date.now()-(visto[s]||desde)>15000};
@@ -331,8 +333,10 @@ function age(a,id=0,cor=0,antes=''){const s=meuLugar();if(!O||!O.st||s<0||!jogan
 setInterval(()=>{ /* vez dos robôs: todos os celulares chegam na mesma jogada */
   if(!O||!O.st||O.passa||meuLugar()<0||!ligado()||document.hidden)return;const st=O.st;if(!jogando(st)||st.jog.q.some(p=>!naPos(st,p).id))return;
   const j=monta(st),k=st.m+st.log;if(k!==ui.rk){ui.rk=k;ui.ra=Date.now();return}
-  if(j.fase==='fim'||!ehRobo(naPos(st,j.vez)))return;
-  if(Date.now()-ui.ra<(!st.log?3200:j.ult.a==='d'&&j.ult.s===j.vez?650:j.ult.a==='f'?3200:j.desaf?1700:j.risco>=0?2300:1050))return;
+  if(j.fase==='fim')return;
+  if(j.risco>=0&&ehRobo(naPos(st,j.risco))){const t=roboFala(j,[st.seed,st.m,st.log].join('|'));if(t){if(Date.now()-ui.ra<800)return;O.st={...st,log:st.log+t};sinc(st);guarda();envia();mostra();return}}
+  if(!ehRobo(naPos(st,j.vez)))return;
+  if(Date.now()-ui.ra<(!st.log?3200:j.ult.a==='d'&&j.ult.s===j.vez?650:j.ult.a==='f'?3200:j.desaf?1700:j.risco>=0?3000:1050))return;
   const y={...st,log:st.log+decideRobo(j,j.vez,[st.seed,st.m,st.log].join('|'))};if(!monta(y))return;O.st=y;sinc(st);guarda();envia();mostra()},200);
 /* ================= AÇÕES ================= */
 const nomeOk=()=>{perfil.nome=perfil.nome.trim().slice(0,12);if(perfil.nome)return true;ui.erro='Escreva seu nome primeiro.';return false};
@@ -402,7 +406,7 @@ function telaRegras(){const c=(ids,t)=>`<div class="regra"><div>${ids.map(i=>car
 <p>Na primeira rodada, cada um tira uma carta e a maior dá as cartas. Começa quem está à esquerda, e depois quem dá vai girando.</p>
 ${c([5,30],'Jogue uma carta da mesma cor, ou com o mesmo número ou desenho. Se não tiver, compre até achar uma que sirva.')}${c([44],'Pular: o próximo perde a vez.')}${c([71],'Inverter: o jogo muda de sentido. Em dois, você joga de novo.')}${c([98],'+2: o próximo compra 2 e perde a vez.')}${c([100],'Coringa: serve em qualquer cor, e você escolhe a próxima.')}${c([108],'Coringa +4: você escolhe a cor, e o próximo compra 4 e perde a vez. Só é permitido se você não tiver nenhuma carta da cor da mesa.')}
 <h2>Desafio do +4</h2><p>Dá para blefar. Quem recebe o +4 pode desafiar e ver a mão de quem jogou. Se era blefe, quem jogou compra as 4 e o desafiante joga. Se não era, o desafiante compra 6 e perde a vez.</p>
-<h2>Última!</h2><p>Quando for ficar com uma carta só, toque na ficha ÚLTIMA! antes de jogar ou logo depois. Se esquecer e alguém tocar em PEGAR! antes da próxima jogada, você compra 2.</p>
+<h2>Última!</h2><p>Quando ficar com uma carta só, toque na ficha ÚLTIMA! logo depois de pôr a carta na mesa. Ela só acende nessa hora. Se alguém tocar em PEGAR! antes de você, compra 2. Quando o próximo joga, passou o perigo.</p>
 <h2>Primeira carta da mesa</h2><p>Se for especial, já vale. +2: o primeiro compra 2 e perde a vez. Pular: o primeiro perde a vez. Inverter: quem deu as cartas começa, no outro sentido. Coringa: o primeiro escolhe a cor. +4 volta para o monte.</p>
 <h2>Pontos</h2><p>Números valem o próprio número. +2, pular e inverter valem 20. Coringas valem 50. Quem vence a rodada leva os pontos de todas as cartas que sobraram com os outros. Se a última carta for +2 ou +4, o próximo ainda compra, e isso conta.</p>
 <h2>Regras da casa e opções</h2><p><b>Comprar até achar:</b> a vez não passa enquanto você não jogar. Compre quantas quiser, mesmo que já tenha uma que serve. Desligado, vale o manual: compra uma só, e ela pode ser jogada na hora ou a vez passa.</p><p><b>Iguais juntas:</b> na sua vez, jogue de uma vez várias cartas com o mesmo número ou desenho, de qualquer cor. A primeira precisa servir na mesa, e a última dá a cor. Os efeitos somam: dois +2 fazem o próximo comprar 4, dois pular tiram a vez de dois, dois inverter voltam ao mesmo sentido. Coringas saem um por vez.</p><p><b>Acumular +2:</b> quem recebe um +2 pode jogar outro +2, e a conta vai somando. Quem não tiver, ou não quiser, compra tudo e perde a vez. O +4 não entra nessa conta.</p><p><b>Pontuação ao contrário:</b> cada um soma as cartas que sobraram com ele. Quando alguém chega a 500, ganha quem tem menos.</p><p><b>Livre:</b> sem pontos. Cada rodada é uma partida, e o placar só conta as vitórias de cada um.</p>${b('tela','Voltar','pri')}`}
@@ -461,8 +465,8 @@ function telaMesa(){
     else if(f)bot=f.c===4?cores(c=>`data-a="joga" data-v="${sel},${c}"`):b('joga','Jogar '+nomeCarta(sel),'pri',sel+','+f.c);
     if(j.compra>=0)bot+=b('passo','Ficar com ela e passar');else if(!f)bot=semSaida(j,eu)?b('passo','Passar a vez','pri'):b('comprar',j.acum?`Comprar ${j.acum}`:st.reg.ate&&u.a==='d'&&u.s===eu?'Comprar mais uma':'Comprar uma carta',op.length?'':'pri')}
   if(minha&&st.reg.ate&&sel!==null&&!falta.length&&!j.acum&&j.fase==='joga'&&(j.monte.length||j.lixo.length))bot+=b('comprar',u.a==='d'&&u.s===eu?'Comprar mais uma':'Comprar uma carta');
-  const pg=eu>=0&&!fim&&dentro&&podePegar(j,eu)&&!troca,pu=vejo&&!fim&&podeUltima(j,eu);
-  const chip=fim||!vejo?'':`<button data-a="${pg?'pegar':pu?'ultima':''}" class="chip ${pg?'pg':''}" ${pg||pu?'':'disabled'}><span>${pg?'PEGAR!':'ÚLTIMA!'}</span></button>`;
+  const pg=eu>=0&&!fim&&dentro&&podePegar(j,eu)&&!troca,pu=dentro&&!fim&&podeUltima(j,eu);
+  const chip=fim||!vejo&&!pu?'':`<button data-a="${pg?'pegar':pu?'ultima':''}" class="chip ${pg?'pg':''}" ${pg||pu?'':'disabled'}><span>${pg?'PEGAR!':'ÚLTIMA!'}</span></button>`;
   x+=`<div class="barra"><div class="fala" aria-live="polite">${fala}</div>${chip}</div>`;
   if(vejo&&ui.revela&&Date.now()<ui.revela.ate)x+=`<div class="revela"><p>Mão de <b>${nome(ui.revela.de)}</b></p><div>${ui.revela.m.map(i=>carta(i)).join('')}</div></div>`;
   if(vejo&&!fim){const m=[...j.maos[eu]].sort((a,b)=>info(a).c-info(b).c||a-b),junto=sel!==null&&sel===ui.sel?iguais(j,eu,sel):[],ord=[sel,...(ui.mais||[]).filter(x=>junto.includes(x))],g=m.length<=5?1:m.length<=10?2:m.length<=18?3:4;
